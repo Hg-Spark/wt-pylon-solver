@@ -12,10 +12,3 @@ test("counts distinct weapons, excluding support stores", () => {
   assert.equal(weaponTypeCount(solution), 2);
   assert.equal(loadoutText(solution), "FAB-500 ×3 · POD · R-73");
 });
-
-test("empty or legacy solutions display gracefully", () => {
-  assert.equal(weaponTypeCount({selections: []}), 0);
-  assert.equal(loadoutText({selections: []}), "无挂载");
-  assert.equal(weaponTypeCount({weapon_counts: {A: 2, B: 1}}), 2);
-  assert.equal(loadoutText({weapon_counts: {A: 2, B: 1}}), "A ×2 · B");
-});

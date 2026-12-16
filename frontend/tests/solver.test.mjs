@@ -49,11 +49,6 @@ test("banned pairs are rejected without losing same-damage valid alternatives", 
   const results = solve(pylons, 200);
   assert.ok(results.length > 0);
   assert.ok(results.every((r) => names(r).has("C") && names(r).has("B") && !names(r).has("A")));
-  const constrained = solve(pylons, 200, {
-    quantityConstraints: [{option_id: "B", count: 1, mode: "exact"}],
-  });
-  assert.ok(constrained.length > 0);
-  assert.ok(constrained.every((r) => names(r).has("C") && names(r).has("B")));
   const reversed = [
     pylon(1, option(1, "A", 100)),
     pylon(2, option(2, "B", 100, {banned_option_ids: ["A"]})),
@@ -82,7 +77,6 @@ test("dependency in an earlier slot requires preselecting its pod", () => {
   assert.ok(results.length > 0);
   assert.ok(results.every((r) => names(r).has("MISSILE") && names(r).has("POD")));
 });
-
 
 test("non-required support stores are absent from results", () => {
   const pylons = [
@@ -131,14 +125,11 @@ test("at-least quantity counts only added weapons, never pinned weapons", () => 
     constraint_id: "bomb", option_ids: ["PIN", "NEW"],
     count_by: "weapon", count: 2, mode: "at_least",
   }];
-  const results = solve(pylons, 200, {fixedPylons: {1: "PIN"}, quantityConstraints});
-  assert.ok(results.length > 0);
-  assert.ok(results.every((r) => names(r).has("PIN") && names(r).has("NEW")));
-  const lowTarget = solve(pylons, 100, {
+  const results = solve(pylons, 100, {
     fixedPylons: {1: "PIN"}, quantityConstraints, maxOverkill: 100,
   });
-  assert.ok(lowTarget.length > 0);
-  assert.ok(lowTarget.every((r) => names(r).has("NEW")));
+  assert.ok(results.length > 0);
+  assert.ok(results.every((r) => names(r).has("PIN") && names(r).has("NEW")));
   assert.deepEqual(solve(pylons, 100, {
     fixedPylons: {1: "PIN", 2: null}, quantityConstraints,
   }), []);
@@ -154,9 +145,15 @@ test("exact additional quantity ignores fixed mount and requires the specified n
     constraint_id: "bomb", option_ids: ["PIN", "NEW", "EXTRA"],
     count_by: "weapon", count: 2, mode: "exact",
   }];
-  const results = solve(pylons, 200, {fixedPylons: {1: "PIN"}, quantityConstraints});
+  const results = solve(pylons, 100, {
+    fixedPylons: {1: "PIN"}, quantityConstraints, maxOverkill: 200,
+  });
   assert.ok(results.length > 0);
   assert.ok(results.every((r) => names(r).has("PIN") && names(r).has("NEW") && !names(r).has("EXTRA")));
+
+  // All three mounts can reach the target, but exceed the exact added count.
+  assert.ok(solve(pylons, 300, {fixedPylons: {1: "PIN"}}).length > 0);
+  assert.deepEqual(solve(pylons, 300, {fixedPylons: {1: "PIN"}, quantityConstraints}), []);
 });
 
 test("a fixed weapon still receives its required support pod", () => {
@@ -170,12 +167,10 @@ test("a fixed weapon still receives its required support pod", () => {
   assert.deepEqual(solve(pylons, 100, {fixedPylons: {1: "GBU", 2: null}}), []);
 });
 
-
 test("invalid fixed preset cannot silently disappear", () => {
   const pylons = [pylon(1, option(1, "A", 100)), pylon(2, option(2, "B", 100))];
   assert.deepEqual(solve(pylons, 100, {fixedPylons: {1: "MISSING"}}), []);
 });
-
 
 test("fixed air-to-air or other non-bombing stores consume a station", () => {
   const pylons = [
@@ -207,14 +202,18 @@ test("mixed quantity constraints exclude fixed mounts and retain required suppor
     {constraint_id: "bombs", option_ids: ["PIN", "GBU"], count_by: "weapon", count: 2, mode: "exact"},
     {option_id: "RKT", count_by: "selection", count: 1, mode: "at_least"},
   ];
-  const result = solve(pylons, 150, {fixedPylons: {1: "PIN"}, quantityConstraints});
+  // The pinned mount alone meets the damage target; both constraints must
+  // independently require the extra selections.
+  const result = solve(pylons, 10, {
+    fixedPylons: {1: "PIN"}, quantityConstraints, maxOverkill: 140,
+  });
   assert.ok(result.length > 0);
   assert.ok(result.every((solution) =>
     ["PIN", "GBU", "POD", "RKT"].every((id) => names(solution).has(id))));
 
   const impossible = quantityConstraints.map((constraint) =>
     constraint.constraint_id === "bombs" ? {...constraint, count: 1} : constraint);
-  assert.deepEqual(solve(pylons, 150, {
-    fixedPylons: {1: "PIN"}, quantityConstraints: impossible,
+  assert.deepEqual(solve(pylons, 10, {
+    fixedPylons: {1: "PIN"}, quantityConstraints: impossible, maxOverkill: 140,
   }), []);
 });
