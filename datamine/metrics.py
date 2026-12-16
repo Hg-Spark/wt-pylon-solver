@@ -19,16 +19,14 @@ def official_counted_damage(
     mapping: Mapping[str, int],
     wpcost_weapons: Mapping[str, Any],
 ) -> float:
-    """Mirror the game's getWeaponDamage() calculation for custom presets."""
-    # getBasesEstimatedDamageRewardArray() takes only the first parameter
-    # from each custom-preset block before calling getWeaponDamage().
+    """Sum the base damage of all mapped weapons in a custom preset."""
+    total = 0.0
     for weapon_key, amount in mapping.items():
         info = wpcost_weapons.get(weapon_key)
         value = info.get("weaponDamage") if isinstance(info, dict) else None
         if isinstance(value, (int, float)) and value > 0:
-            return float(value) * max(int(amount), 0)
-        return 0.0
-    return 0.0
+            total += float(value) * max(int(amount), 0)
+    return total
 
 
 def official_mapped_damage(
