@@ -1,0 +1,41 @@
+:root {
+  --bg: var(--p-surface-100);
+  --surface: var(--p-surface-0);
+  --surface-soft: var(--p-surface-50);
+  --line: var(--p-surface-200);
+  --line-strong: var(--p-surface-300);
+  --text: var(--p-surface-900);
+  --muted: var(--p-surface-500);
+  --muted-strong: var(--p-surface-600);
+  --primary: var(--p-primary-color);
+  --primary-dark: var(--p-primary-800);
+  --primary-soft: var(--p-primary-50);
+  --warning: var(--p-orange-700, #b45309);
+  --shadow-sm: 0 2px 10px rgba(20, 44, 50, .05);
+  --radius-md: 14px;
+  --control-h: 38px;
+  --control-h-sm: 33px;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 320px; }
+body {
+  margin: 0;
+  min-width: 320px;
+  background: radial-gradient(circle at 92% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 28rem), var(--bg);
+  color: var(--text);
+  font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

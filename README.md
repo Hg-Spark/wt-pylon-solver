@@ -4,6 +4,24 @@
 
 wt-pylon-solver 现为纯静态站点：Python 只在构建阶段从 War Thunder Datamine 生成飞机挂载 JSON；浏览器直接读取 JSON，并在 Web Worker 中完成求解。线上不需要 Flask、VPS、Docker 或其他常驻后端。
 
+## 项目结构
+
+| 位置 | 职责 |
+| --- | --- |
+| `build_static_data.py` | 解析命令行参数并组织静态构建 |
+| `datamine/` | 数据源与缓存、解析、字段规范化、机型索引和 JSON 导出 |
+| `frontend/src/components/` | 按挂载库、预览和结果拆分 Vue 组件，私有样式跟随组件 |
+| `frontend/src/composables/` | 搜索建议、输入处理和最近机型的恢复流程 |
+| `frontend/src/stores/loadout.ts` | 协调加载、配置更新、结果失效和异步任务 |
+| `frontend/src/services/` | 读取静态数据、访问浏览器存储和管理 Worker |
+| `frontend/src/domain/` | 纯数据处理、配置校验、统计和求解。这里不访问 DOM、网络或 Pinia |
+| `frontend/src/workers/` | 接收 Comlink 调用并转交给 `domain/solver/index.ts` |
+| `frontend/src/styles/` | 基础样式、跨组件布局和 PrimeVue 样式覆盖 |
+
+通过 Store 的 `selectAircraft` 和 `updateSelection` 等操作修改配置。飞机数据与配置采用浅层响应式快照，更新时替换整个快照，避免把 Vue 代理传给 Worker。求解器生成的 `Solution.id` 同时用于去重和界面选中状态。
+
+Python 脚本若需要直接导入解析器，使用 `from datamine.parser import parse_datamine_loadout`。数据源位于 `datamine.source`，本地缓存仍在仓库根目录的 `.cache/datamine/`。
+
 ## 本地开发
 
 安装 Python 数据生成依赖：

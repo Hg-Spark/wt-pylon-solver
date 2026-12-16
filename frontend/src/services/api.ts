@@ -1,6 +1,6 @@
 import type {AircraftIndexItem, OptionsResponse} from "../types";
 
-export class ApiError extends Error {
+class ApiError extends Error {
   status: number;
 
   constructor(message: string, status = 0) {
@@ -11,10 +11,9 @@ export class ApiError extends Error {
 }
 
 export async function fetchOptions(
-  payload: {aircraft: string},
+  aircraft: string,
   signal?: AbortSignal,
 ): Promise<OptionsResponse> {
-  const aircraft = payload.aircraft.trim().toLowerCase();
   if (!/^[a-z0-9_-]+$/.test(aircraft)) {
     throw new ApiError("飞机 ID 格式无效，请使用 Datamine ID，例如 su_34 或 f_15e。", 400);
   }

@@ -26,7 +26,7 @@ def compact_option(weapon: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def compact_loadout(loadout: dict[str, Any], aircraft: str) -> dict[str, Any]:
+def compact_loadout(loadout: dict[str, Any]) -> dict[str, Any]:
     options: list[dict[str, Any]] = []
     seen: set[str] = set()
     for weapon in loadout.get("weapons", []):
@@ -69,7 +69,7 @@ def write_aircraft(aircraft: str, source: DatamineSource, output: Path, icon_typ
         print(f"skip {aircraft}: {exc}")
         return False
 
-    payload = compact_loadout(loadout, aircraft)
+    payload = compact_loadout(loadout)
     if not payload["options"] or not payload["pylons"]:
         print(f"skip {aircraft}: no usable loadout")
         return False

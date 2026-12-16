@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {solvePylonLoadout} from "../src/domain/solver.ts";
+import {solvePylonLoadout} from "../src/domain/solver/index.ts";
 import {prepareOption} from "../src/domain/options.ts";
 
 const option = (slot, name, damage, extra = {}) => ({

@@ -117,6 +117,7 @@ export interface Selection {
 }
 
 export interface Solution {
+  id: string;
   damage?: number | null;
   counted_base_damage?: number | null;
   overkill?: number | null;

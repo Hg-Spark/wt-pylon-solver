@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppHeader from "./components/AppHeader.vue";
-import OptionLibrary from "./components/OptionLibrary.vue";
-import ResultsPanel from "./components/ResultsPanel.vue";
+import OptionLibrary from "./components/library/OptionLibrary.vue";
+import ResultsPanel from "./components/results/ResultsPanel.vue";
 </script>
 
 <template>

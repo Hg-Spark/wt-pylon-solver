@@ -3,3 +3,7 @@ export function formatNumber(value: number | null | undefined, maximumFractionDi
   return Number(value).toLocaleString("zh-CN", {maximumFractionDigits});
 }
 
+export function formatReward(value: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "-";
+  return value.toFixed(3);
+}

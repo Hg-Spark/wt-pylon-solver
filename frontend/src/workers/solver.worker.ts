@@ -1,5 +1,5 @@
 import {expose} from "comlink";
-import {solvePylonLoadout, type SolverInput} from "./solver";
+import {solvePylonLoadout, type SolverInput} from "../domain/solver";
 import type {Solution} from "../types";
 
 export interface SolverWorkerApi {
