@@ -6,7 +6,7 @@ import Checkbox from "primevue/checkbox";
 import Tree from "primevue/tree";
 import InputNumber from "primevue/inputnumber";
 import {fetchAircraftIndex} from "../services/api";
-import {AIRCRAFT_NATIONS, aircraftLabel, aircraftNationLabel, cleanAircraftName, normalizeAircraftSearch, readRecentAircraft, saveRecentAircraft, searchAircraft} from "../domain/aircraft";
+import {AIRCRAFT_NATIONS, aircraftLabel, aircraftNationLabel, cleanAircraftName, resolveAircraftId, readRecentAircraft, saveRecentAircraft, searchAircraft} from "../domain/aircraft";
 import type {AircraftIndexItem} from "../types";
 import {useLoadoutStore} from "../stores/loadout";
 
@@ -83,18 +83,15 @@ onMounted(async () => {
 });
 
 function completeAircraft(event: {query: string}): void {
+  if (aircraftIndex.value.length) aircraftSearchError.value = "";
   aircraftSuggestions.value = searchAircraft(aircraftIndex.value, event.query, recentIds.value, 20, selectedNation.value);
 }
 
 watch(selectedNation, () => {
+  if (aircraftIndex.value.length) aircraftSearchError.value = "";
   const query = typeof aircraftInput.value === "string" ? aircraftInput.value : "";
   aircraftSuggestions.value = searchAircraft(aircraftIndex.value, query, recentIds.value, 20, selectedNation.value);
 });
-
-function recentAircraft(): AircraftIndexItem[] {
-  const byId = new Map(aircraftIndex.value.map((item) => [item.id, item]));
-  return recentIds.value.map((id) => byId.get(id)).filter((item): item is AircraftIndexItem => item !== undefined).slice(0, 5);
-}
 
 async function loadAircraft(id: string): Promise<void> {
   aircraftSearchError.value = "";
@@ -112,24 +109,13 @@ function selectAircraft(event: {value: AircraftIndexItem}): void {
   void loadAircraft(event.value.id);
 }
 
-function loadTypedAircraft(): void {
-  if (aircraftInput.value && typeof aircraftInput.value === "object") {
-    void loadAircraft(aircraftInput.value.id);
-    return;
-  }
-  const input = String(aircraftInput.value || "").trim();
-  const normalized = normalizeAircraftSearch(input);
-  const exact = aircraftIndex.value.find((item) =>
-    item.id.toLowerCase() === input.toLowerCase()
-    || normalizeAircraftSearch(item.zh) === normalized
-    || normalizeAircraftSearch(item.en) === normalized);
-  if (exact) {
-    void loadAircraft(exact.id);
-  } else if (/^[a-z0-9_-]+$/i.test(input)) {
-    void loadAircraft(input.toLowerCase());
-  } else {
-    aircraftSearchError.value = "请从搜索结果中选择飞机，或输入完整 Datamine ID。";
-  }
+function loadTypedAircraft(event: KeyboardEvent): void {
+  // PrimeVue handles a highlighted suggestion before this event bubbles.
+  if (!(event.target instanceof HTMLInputElement) || event.isComposing || store.isBusy
+      || typeof aircraftInput.value !== "string") return;
+  const id = resolveAircraftId(aircraftIndex.value, aircraftInput.value, selectedNation.value);
+  if (id) void loadAircraft(id);
+  else aircraftSearchError.value = "请从当前系别的搜索结果中选择飞机，或切换到全部后输入完整 ID。";
 }
 
 function toggleDetails(rowId: string): void {
@@ -145,7 +131,6 @@ function toggleDetails(rowId: string): void {
   <aside class="sidebar-panel library-panel" aria-labelledby="library-section-title">
     <div class="panel-heading library-heading">
       <div class="library-title">
-        <div class="eyebrow">LOADOUT LIBRARY</div>
         <h2 id="library-section-title">挂载库</h2>
         <p v-if="store.options.length">已启用 {{ store.selectedRowCount }} / {{ store.allRows.length }} 种</p>
       </div>
@@ -168,10 +153,12 @@ function toggleDetails(rowId: string): void {
               complete-on-focus
               dropdown
               dropdown-mode="blank"
-              append-to="self"
+              append-to="body"
               scroll-height="280px"
-              placeholder="名称或 Datamine ID"
-              :disabled="store.status === 'solving'"
+              placeholder="搜索名称，或输入 ID 后回车"
+              aria-label="搜索飞机名称或 Datamine ID"
+              :disabled="store.isBusy"
+              @keydown.enter="loadTypedAircraft"
               @complete="completeAircraft"
               @item-select="selectAircraft"
             >
@@ -184,24 +171,12 @@ function toggleDetails(rowId: string): void {
                 </div>
               </template>
             </AutoComplete>
-            <Button
-              class="load-button"
-              :label="store.status === 'loading' ? '加载中' : '加载'"
-              severity="secondary"
-              outlined
-              :disabled="store.isBusy"
-              @click="loadTypedAircraft"
-            />
           </span>
         </div>
-        <div v-if="recentAircraft().length" class="aircraft-recents">
-          <span>最近</span>
-          <button v-for="item in recentAircraft()" :key="item.id" type="button"
-            :disabled="store.isBusy" :title="item.id" @click="loadAircraft(item.id)">
-            {{ aircraftLabel(item) }}
-          </button>
-        </div>
-        <p v-if="aircraftSearchError" class="aircraft-search-error">{{ aircraftSearchError }}</p>
+        <p v-if="aircraftSearchError" class="aircraft-search-error" role="alert">{{ aircraftSearchError }}</p>
+        <p v-if="store.loadedAircraft && typeof aircraftInput === 'string' && aircraftInput !== store.loadedAircraft">
+          当前配置仍属于 {{ store.loadedAircraft }}
+        </p>
       </div>
     </div>
 
@@ -227,7 +202,8 @@ function toggleDetails(rowId: string): void {
           />
           <span>全部挂载</span>
         </label>
-        <span>单枚伤害 · 高级条件</span>
+        <span class="desktop-label">单枚伤害 · 高级条件</span>
+        <a class="mobile-jump" href="#results-section-title">前往求解 ↓</a>
       </div>
 
       <Tree
@@ -256,7 +232,7 @@ function toggleDetails(rowId: string): void {
             <div class="mount-row-tools">
               <span class="mount-row-damage">伤害 {{ store.rowDamageValue(node.data.id) ?? "—" }}</span>
               <span v-if="(store.rowQuantityValue(node.data.id) || 0) > 0" class="mount-row-condition">
-                新增 {{ store.rowQuantityMode(node.data.id) === "exact" ? "=" : "≥" }}{{ store.rowQuantityValue(node.data.id) }}
+                {{ store.isRowSelected(node.data) ? "新增" : "未启用" }} {{ store.rowQuantityMode(node.data.id) === "exact" ? "=" : "≥" }}{{ store.rowQuantityValue(node.data.id) }}
               </span>
               <Button
                 size="small"

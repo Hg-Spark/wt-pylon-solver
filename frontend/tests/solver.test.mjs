@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {solvePylonLoadout} from "../src/domain/solver.ts";
+import {prepareOption} from "../src/domain/options.ts";
 
 const option = (slot, name, damage, extra = {}) => ({
   option_id: name,
@@ -23,6 +24,22 @@ function solve(pylons, targetDamage, extra = {}) {
   });
 }
 const names = (solution) => new Set(solution.selections?.map((s) => s.option_id));
+
+test("equal permutations do not displace a distinct second result", () => {
+  const rows = [pylon(1, option(1, "a1", 1, {weapon_id: "A"})),
+    pylon(2, option(2, "a2", 1, {weapon_id: "A"}), option(2, "B", 1))];
+  for (const sortBy of ["weight", "high_yield", "weapons"]) {
+    const results = solve(rows, 1, {top: 2, sortBy});
+    assert.deepEqual(results.map((s) => s.selections[0].weapon_id), ["A", "B"]);
+  }
+});
+
+test("unknown weight cannot win as zero and stays unknown when returned", () => {
+  const a = prepareOption(option(1, "A", 1, {weight_kg: null}));
+  const b = prepareOption(option(1, "B", 1));
+  assert.equal(solve([pylon(1, a, b)], 1, {sortBy: "weight"})[0].total_weight_kg, 1);
+  assert.equal(solve([pylon(1, a)], 1)[0].total_weight_kg, null);
+});
 
 test("banned pairs are rejected without losing same-damage valid alternatives", () => {
   const pylons = [

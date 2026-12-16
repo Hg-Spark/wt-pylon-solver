@@ -11,15 +11,16 @@ datamine_root="$work_dir/War-Thunder-Datamine"
 git clone --quiet --depth=1 --filter=blob:none --sparse \
   https://github.com/gszabi99/War-Thunder-Datamine.git "$datamine_root"
 
-git -C "$datamine_root" sparse-checkout set --no-cone \
-  "aces.vromfs.bin_u/gamedata/flightmodels" \
-  "aces.vromfs.bin_u/gamedata/weapons" \
-  "atlases.vromfs.bin_u/gameuiskin" \
-  "aces.vromfs.bin_u/gamedata/damage_model/explosive.blkx" \
-  "char.vromfs.bin_u/config/wpcost.blkx" \
-  "char.vromfs.bin_u/config/warpoints.blkx" \
-  "lang.vromfs.bin_u/lang/units.csv" \
-  "lang.vromfs.bin_u/lang/units_weaponry.csv"
+git -C "$datamine_root" sparse-checkout set --no-cone --stdin < scripts/datamine-paths.txt
+while IFS= read -r path; do
+  if [[ ! -e "$datamine_root/$path" ]]; then
+    echo "Missing Datamine input: $path" >&2
+    exit 1
+  fi
+done < scripts/datamine-paths.txt
+VITE_DATAMINE_REV=$(git -C "$datamine_root" rev-parse HEAD)
+VITE_DATAMINE_DATE=$(git -C "$datamine_root" log -1 --format=%cs)
+export VITE_DATAMINE_REV VITE_DATAMINE_DATE
 
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -p 'test_*.py'

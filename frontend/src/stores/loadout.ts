@@ -86,23 +86,6 @@ export const useLoadoutStore = defineStore("loadout", () => {
       && isCurrentAircraftLoaded.value
       && !isBusy.value
   ));
-  const statusLabel = computed(() => {
-    if (status.value === "loading") return "加载中";
-    if (status.value === "solving") return "求解中";
-    if (status.value === "error") return "出错";
-    if (options.value.length > 0 && !isCurrentAircraftLoaded.value) return "需重新加载";
-    if (status.value === "empty") return "无解";
-    if (options.value.length > 0) return "已就绪";
-    return "未加载";
-  });
-  const statusTone = computed(() => {
-    if (status.value === "error") return "error";
-    if (isBusy.value) return "busy";
-    if (options.value.length > 0 && !isCurrentAircraftLoaded.value) return "warning";
-    if (status.value === "empty") return "warning";
-    if (options.value.length > 0) return "success";
-    return "neutral";
-  });
   const allRowsSelected = computed(() => allRows.value.length > 0 && allRows.value.every((row) => isRowSelected(row)));
   const selectedRowCount = computed(() => allRows.value.filter((row) => isRowSelected(row)).length);
   const allRowsPartiallySelected = computed(() => selectedOptions.value.size > 0 && !allRowsSelected.value);
@@ -182,39 +165,27 @@ export const useLoadoutStore = defineStore("loadout", () => {
     const controller = new AbortController();
     loadAbortController = controller;
 
-    const previousDamageOverrides = damageOverrides.value;
-    const previousQuantitySettings = quantitySettings.value;
-    loadedAircraft.value = null;
-    options.value = [];
-    pylons.value = [];
-    selectedOptions.value = new Set();
-    fixedPylons.value = {};
+    clearLoadedAircraft();
     status.value = "loading";
     errorMessage.value = "";
-    lastResult.value = null;
-    rewardProfile.value = null;
 
     try {
       const data = await fetchOptions({aircraft: requestedAircraft}, controller.signal);
       if (requestId !== loadRequestId || controller.signal.aborted) return;
 
-      options.value = data.options.map(prepareOption);
-      pylons.value = preparePylons(data.pylons || [], options.value);
+      const prepared = data.options.map(prepareOption);
+      const slots = preparePylons(data.pylons, prepared);
+      if (!prepared.length || !slots.some((slot) => slot.options.length)) {
+        throw new Error("飞机数据缺少可用配置，请检查数据版本。");
+      }
+      options.value = prepared;
+      pylons.value = slots;
       rewardProfile.value = data.reward_profile || null;
       loadedAircraft.value = requestedAircraft;
 
-      const optionIds = new Set(options.value.map((option) => option.option_id));
-      const logicalRowIds = new Set(buildOptionRows(options.value).map((row) => row.id));
-      damageOverrides.value = Object.fromEntries(
-        Object.entries(previousDamageOverrides).filter(([optionId]) => optionIds.has(optionId)),
-      );
-      quantitySettings.value = Object.fromEntries(
-        Object.entries(previousQuantitySettings).filter(([rowId]) => logicalRowIds.has(rowId)),
-      );
       status.value = "ready";
     } catch (error) {
       if (requestId !== loadRequestId || controller.signal.aborted) return;
-      clearLoadedAircraft();
       setError(error instanceof Error ? error.message : "读取挂载失败。");
     } finally {
       if (loadAbortController === controller) loadAbortController = null;
@@ -335,7 +306,7 @@ export const useLoadoutStore = defineStore("loadout", () => {
 
   function makeRowQuantityConstraint(rowId: string, count: number, mode: QuantityMode): QuantityConstraint | null {
     const row = rowById.value.get(rowId);
-    if (!row) return null;
+    if (!row || !isRowSelected(row)) return null;
     return {
       constraint_id: row.id,
       option_ids: [...row.optionIds],
@@ -455,8 +426,6 @@ export const useLoadoutStore = defineStore("loadout", () => {
     groupedRows,
     isBusy,
     canSolve,
-    statusLabel,
-    statusTone,
     allRowsSelected,
     allRowsPartiallySelected,
     selectedRowCount,

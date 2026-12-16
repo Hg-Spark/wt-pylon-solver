@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {
-  aircraftLabel, cleanAircraftName, normalizeAircraftSearch, searchAircraft, updatedRecentAircraft,
+  aircraftLabel, cleanAircraftName, normalizeAircraftSearch, resolveAircraftId, searchAircraft, updatedRecentAircraft,
 } from "../src/domain/aircraft.ts";
 
 const entries = [
@@ -21,6 +21,15 @@ test("aircraft search recognizes Chinese, English, IDs and spacing variants", ()
   assert.equal(normalizeAircraftSearch("苏-34"), "苏34");
   assert.equal(aircraftLabel(entries[2]), "F-16C Block 50");
   assert.equal(normalizeAircraftSearch("␗\u200bF-16V"), "f16v");
+});
+
+test("Enter rejects empty, ambiguous and out-of-filter matches but keeps explicit IDs", () => {
+  const items = [...entries, {...entries[1], id: "other", nation: "china"}];
+  assert.equal(resolveAircraftId(items, "  "), null);
+  assert.equal(resolveAircraftId(items, "F-15E Strike Eagle"), null);
+  assert.equal(resolveAircraftId(items, "F-15E", "china"), "other");
+  assert.equal(resolveAircraftId(items, "f_15e", "china"), null);
+  assert.equal(resolveAircraftId([], "F_15E"), "f_15e");
 });
 
 test("nation filter uses the tech tree, independent of aircraft origin", () => {

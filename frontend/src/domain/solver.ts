@@ -40,6 +40,7 @@ interface Candidate {
   constraintCounts: Record<string, number>;
   relationChoices: Record<number, string>;
   relationKey: string;
+  signature?: string;
   reward?: number | null;
   previous?: Candidate;
   slot?: number;
@@ -384,7 +385,8 @@ function normalizeOption(source: PreparedOption, input: SolverInput, fixed = fal
     damage: damage != null && Number.isFinite(damage) ? Math.max(0, Number(damage)) : 0,
     countedBaseDamage: Math.max(0, Number(countedBaseDamage)),
     count: source.count,
-    weightKg: source.weight_kg,
+    // Unknown totals sort after known ones and are serialized as null.
+    weightKg: source.weight_known === false || source.weight_kg == null ? Infinity : source.weight_kg,
   };
 }
 
@@ -448,6 +450,10 @@ function insertStateCandidate(
 ): Candidate[] {
   for (const existing of candidates) {
     if (dominatesState(existing, candidate)) return candidates;
+    // Equal-cost permutations of one composition must not consume the Top-N budget.
+    // The bucket key already accounts for active relations and quantity constraints.
+    if (compareStateCandidate(existing, candidate, sortBy) === 0
+        && solutionSignature(existing) === solutionSignature(candidate)) return candidates;
   }
 
   const kept: Candidate[] = [];
@@ -478,6 +484,10 @@ function dominatesState(left: Candidate, right: Candidate): boolean {
     );
 }
 
+function compareWeight(left: Candidate, right: Candidate): number {
+  return left.weightKg === right.weightKg ? 0 : left.weightKg - right.weightKg;
+}
+
 function compareStateCandidate(
   left: Candidate,
   right: Candidate,
@@ -491,13 +501,13 @@ function compareStateCandidate(
     // are needed, and no reward formula is evaluated during DP.
     difference = left.selectionCount - right.selectionCount;
     if (difference !== 0) return difference;
-    difference = left.weightKg - right.weightKg;
+    difference = compareWeight(left, right);
     if (difference !== 0) return difference;
     return left.weaponCount - right.weaponCount;
   }
 
   if (sortBy === "weight") {
-    difference = left.weightKg - right.weightKg;
+    difference = compareWeight(left, right);
     if (difference !== 0) return difference;
     difference = left.weaponCount - right.weaponCount;
     if (difference !== 0) return difference;
@@ -506,7 +516,7 @@ function compareStateCandidate(
 
   difference = left.selectionCount - right.selectionCount;
   if (difference !== 0) return difference;
-  difference = left.weightKg - right.weightKg;
+  difference = compareWeight(left, right);
   if (difference !== 0) return difference;
   return left.weaponCount - right.weaponCount;
 }
@@ -607,7 +617,7 @@ function compareSolutionDominance(
   if (difference !== 0) return difference;
   difference = (left.damage - targetDamage) - (right.damage - targetDamage);
   if (difference !== 0) return difference;
-  difference = left.weightKg - right.weightKg;
+  difference = compareWeight(left, right);
   if (difference !== 0) return difference;
   return left.weaponCount - right.weaponCount;
 }
@@ -627,13 +637,13 @@ function compareSolutionScore(
     if (difference !== 0) return difference;
     difference = leftOverkill - rightOverkill;
     if (difference !== 0) return difference;
-    difference = left.weightKg - right.weightKg;
+    difference = compareWeight(left, right);
     if (difference !== 0) return difference;
     return left.weaponCount - right.weaponCount;
   }
 
   if (sortBy === "weight") {
-    let difference = left.weightKg - right.weightKg;
+    let difference = compareWeight(left, right);
     if (difference !== 0) return difference;
     difference = left.weaponCount - right.weaponCount;
     if (difference !== 0) return difference;
@@ -646,7 +656,7 @@ function compareSolutionScore(
   if (difference !== 0) return difference;
   difference = left.selectionCount - right.selectionCount;
   if (difference !== 0) return difference;
-  difference = left.weightKg - right.weightKg;
+  difference = compareWeight(left, right);
   if (difference !== 0) return difference;
   difference = leftOverkill - rightOverkill;
   if (difference !== 0) return difference;
@@ -712,6 +722,7 @@ function toSelection(option: EffectiveOption, slot: number): Selection {
 }
 
 function solutionSignature(candidate: Candidate): string {
+  if (candidate.signature !== undefined) return candidate.signature;
   const counts = new Map<string, number>();
   let current: Candidate | undefined = candidate;
   while (current) {
@@ -723,9 +734,10 @@ function solutionSignature(candidate: Candidate): string {
     current = current.previous;
   }
 
-  return JSON.stringify(
+  candidate.signature = JSON.stringify(
     [...counts.entries()].sort(([left], [right]) => left.localeCompare(right)),
   );
+  return candidate.signature;
 }
 
 function formatSolution(
@@ -744,7 +756,7 @@ function formatSolution(
     counted_base_damage: candidate.countedBaseDamage,
     overkill: candidate.damage - targetDamage,
     reward: candidateReward(candidate, rewardProfile),
-    total_weight_kg: Math.round(candidate.weightKg * 10) / 10,
+    total_weight_kg: Number.isFinite(candidate.weightKg) ? Math.round(candidate.weightKg * 10) / 10 : null,
     slot_count: candidate.selectionCount,
     weapon_count: candidate.weaponCount,
     weapon_counts: weaponCounts,

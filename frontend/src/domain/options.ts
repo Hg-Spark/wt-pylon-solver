@@ -22,7 +22,8 @@ export function prepareOption(option: ApiOption): PreparedOption {
     damage,
     counted_base_damage: countedBaseDamage,
     weight_kg: weightKg,
-    weight_known: option.weight_kg != null && option.weight_kg !== "" && Number.isFinite(Number(option.weight_kg)),
+    weight_known: option.weight_kg != null && String(option.weight_kg).trim() !== ""
+      && Number.isFinite(Number(option.weight_kg)) && Number(option.weight_kg) >= 0,
     category,
     categoryLabel: categoryLabel(category),
     subcategory,

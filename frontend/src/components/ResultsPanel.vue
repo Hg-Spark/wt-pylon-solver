@@ -24,7 +24,6 @@ interface ResultRow {
   id: string;
   rank: number;
   damage: number | null;
-  counted_base_damage: number | null;
   reward: number | null;
   total_weight_kg: number | null;
   slot_count: number | null;
@@ -63,7 +62,6 @@ const resultRows = computed<ResultRow[]>(() => (
     id: solutionId(solution),
     rank: index + 1,
     damage: solution.damage ?? null,
-    counted_base_damage: solution.counted_base_damage ?? null,
     reward: solution.reward ?? null,
     total_weight_kg: solution.total_weight_kg ?? null,
     slot_count: solution.slot_count ?? solution.selections?.length ?? null,
@@ -98,12 +96,7 @@ const mountStations = computed<MountStation[]>(() => {
   }).sort((a, b) => a.slot - b.slot);
 });
 const metrics = computed(() => previewMode.value === "initial" || !activeRow.value
-  ? store.initialSummary : {
-    ...activeRow.value.solution,
-    total_weight_kg: (activeRow.value.solution.selections || []).some((selection) =>
-      !optionById.value.get(selection.option_id)?.weight_known)
-      ? null : activeRow.value.solution.total_weight_kg,
-  });
+  ? store.initialSummary : activeRow.value.solution);
 
 watch(() => store.lastResult, (result) => {
   selectedRowId.value = null;
@@ -253,6 +246,10 @@ function setTargetDamage(value: number | null): void {
   if (value != null) store.targetDamage = value;
 }
 
+function setMaxOverkill(value: number | null): void {
+  if (value != null) store.maxOverkill = value;
+}
+
 function setTop(value: number | null): void {
   if (value != null) store.top = value;
 }
@@ -274,12 +271,12 @@ function formatReward(value: number | null): string {
   <section class="results-page" aria-labelledby="results-section-title">
     <div class="results-toolbar">
       <div class="results-title-block">
-        <div class="eyebrow">SOLUTION RESULTS</div>
         <div class="results-title-line">
           <h2 id="results-section-title">方案结果</h2>
           <span v-if="store.lastResult" class="results-meta">
-            {{ resultCount }} 个 · {{ store.lastResult.elapsed_ms }} ms
+            {{ resultCount }} 个
           </span>
+          <a class="mobile-jump" href="#library-section-title">返回挂载库 ↑</a>
         </div>
       </div>
 
@@ -296,21 +293,8 @@ function formatReward(value: number | null): string {
           />
         </label>
 
-        <label class="result-control result-control-top" for="top">
-          <span>方案数</span>
-          <InputNumber
-            input-id="top"
-            :model-value="store.top"
-            :min="1"
-            :max="50"
-            :use-grouping="false"
-            :max-fraction-digits="0"
-            @update:model-value="setTop"
-          />
-        </label>
-
         <label class="result-control result-control-sort" for="sortBy">
-          <span>排序</span>
+          <span>求解偏好</span>
           <Select
             input-id="sortBy"
             append-to="self"
@@ -329,6 +313,34 @@ function formatReward(value: number | null): string {
           @click="store.solve"
         />
       </div>
+      <details class="advanced-settings">
+        <summary>高级条件<span v-if="store.top !== 10 || store.maxOverkill !== 5000"> · 已修改</span></summary>
+        <div class="advanced-controls">
+          <label class="result-control" for="top">
+            <span>最多返回方案数</span>
+            <InputNumber
+              input-id="top"
+              :model-value="store.top"
+              :min="1"
+              :max="50"
+              :use-grouping="false"
+              :max-fraction-digits="0"
+              @update:model-value="setTop"
+            />
+          </label>
+          <label class="result-control" for="maxOverkill">
+            <span>最大超伤</span>
+            <InputNumber
+              input-id="maxOverkill"
+              :model-value="store.maxOverkill"
+              :min="0"
+              :use-grouping="false"
+              :max-fraction-digits="0"
+              @update:model-value="setMaxOverkill"
+            />
+          </label>
+        </div>
+      </details>
     </div>
 
     <section v-if="store.pylons.length" class="mount-preview" aria-label="挂载布局编辑与预览">
@@ -453,6 +465,7 @@ function formatReward(value: number | null): string {
         <div><span>战区收益</span><strong>{{ formatReward(metrics.reward ?? null) }}</strong></div>
       </div>
       <div v-if="previewMode === 'result' && activeRow" class="mount-preview-footer">
+        <span class="results-meta">{{ activeRow.slot_count }} 个挂点 · {{ activeRow.weapon_type_count }} 种武器</span>
         <Button size="small" label="以此方案作为初始挂载" severity="secondary" text @click="store.useSolutionAsInitial(activeRow.solution)" />
       </div>
     </section>
@@ -466,7 +479,7 @@ function formatReward(value: number | null): string {
         :row-class="rowClass"
         @row-click="selectResult"
         class="results-datatable"
-        table-style="min-width: 940px"
+        table-style="width: 100%"
       >
         <Column field="rank" header="排名" sortable header-class="numeric-column" body-class="numeric-column rank-column">
           <template #body="{data}">
@@ -477,22 +490,13 @@ function formatReward(value: number | null): string {
         <Column field="damage" header="实际伤害" sortable header-class="numeric-column" body-class="numeric-column">
           <template #body="{data}">{{ formatNumber(data.damage) }}</template>
         </Column>
-        <Column field="counted_base_damage" header="显示伤害" sortable header-class="numeric-column" body-class="numeric-column">
-          <template #body="{data}">{{ formatNumber(data.counted_base_damage) }}</template>
-        </Column>
         <Column field="reward" header="战区收益" sortable header-class="numeric-column" body-class="numeric-column">
           <template #body="{data}">{{ formatReward(data.reward) }}</template>
         </Column>
-        <Column field="total_weight_kg" header="总重 (kg)" sortable header-class="numeric-column" body-class="numeric-column">
-          <template #body="{data}">{{ formatNumber(data.total_weight_kg, 1) }}</template>
+        <Column field="total_weight_kg" header="总重 (kg)" sortable header-class="numeric-column weight-column" body-class="numeric-column weight-column">
+          <template #body="{data}">{{ data.total_weight_kg == null ? '未知' : formatNumber(data.total_weight_kg, 1) }}</template>
         </Column>
-        <Column field="slot_count" header="挂点数" sortable header-class="numeric-column" body-class="numeric-column">
-          <template #body="{data}">{{ formatNumber(data.slot_count) }}</template>
-        </Column>
-        <Column field="weapon_type_count" header="武器种类" sortable header-class="numeric-column" body-class="numeric-column">
-          <template #body="{data}">{{ data.weapon_type_count }}</template>
-        </Column>
-        <Column field="loadout_description" header="总挂载" body-class="result-composition-column">
+        <Column field="loadout_description" header="总挂载" header-class="result-composition-column" body-class="result-composition-column">
           <template #body="{data}">
             <span class="result-composition" :title="data.loadout_description">{{ data.loadout_description }}</span>
           </template>
@@ -505,8 +509,8 @@ function formatReward(value: number | null): string {
       <p>调整目标伤害、候选武器或挂点矩阵中的固定配置后重新求解。</p>
     </div>
 
-    <div v-else class="empty-state results-empty">
-      <strong>等待求解结果</strong>
+    <div v-else-if="store.status === 'solving'" class="empty-state results-empty" role="status">
+      <strong>正在求解…</strong>
     </div>
   </section>
 </template>

@@ -66,6 +66,20 @@ export function searchAircraft(
   return scored.slice(0, limit).map((item) => item.entry);
 }
 
+// Enter accepts an unambiguous match. An unavailable directory still permits raw IDs.
+export function resolveAircraftId(entries: readonly AircraftIndexItem[], query: string, nation = ""): string | null {
+  const input = query.trim().toLowerCase();
+  const needle = normalizeAircraftSearch(input);
+  if (!needle) return null;
+  const exactId = entries.find((entry) => entry.id === input);
+  if (exactId) return !nation || exactId.nation === nation ? exactId.id : null;
+  const matches = entries.filter((entry) => (!nation || entry.nation === nation)
+    && [entry.id, entry.zh, entry.en].some((field) => normalizeAircraftSearch(field) === needle));
+  if (matches.length === 1) return matches[0].id;
+  if (matches.length || nation || !AIRCRAFT_ID.test(input)) return null;
+  return input;
+}
+
 export function updatedRecentAircraft(existing: readonly string[], id: string): string[] {
   if (!AIRCRAFT_ID.test(id)) return [...existing].slice(0, MAX_RECENT);
   return [id, ...existing.filter((value) => value !== id && AIRCRAFT_ID.test(value))]

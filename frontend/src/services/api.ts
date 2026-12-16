@@ -35,11 +35,22 @@ export async function fetchOptions(
     throw new ApiError(`读取挂载数据失败（${response.status}）`, response.status);
   }
 
+  let data: OptionsResponse;
   try {
-    return await response.json() as OptionsResponse;
+    data = await response.json();
   } catch {
     throw new ApiError(`飞机数据损坏：${aircraft}`, 500);
   }
+  if (!Array.isArray(data?.options) || !Array.isArray(data.pylons)
+      || data.options.some((item) => !item || typeof item.option_id !== "string" || !item.option_id)
+      || data.pylons.some((item) => !item || !Array.isArray(item.option_ids))) {
+    throw new ApiError(`飞机数据格式错误：${aircraft}`, 500);
+  }
+  const ids = new Set(data.options.map((item) => item.option_id));
+  if (ids.size !== data.options.length || data.pylons.some((slot) => slot.option_ids.some((id) => !ids.has(id)))) {
+    throw new ApiError(`飞机数据索引不一致：${aircraft}`, 500);
+  }
+  return data;
 }
 
 export async function fetchAircraftIndex(): Promise<AircraftIndexItem[]> {
