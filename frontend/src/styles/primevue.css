@@ -1,0 +1,34 @@
+/* PrimeVue control sizing: theme owns state, focus, borders and colors. */
+.p-button { font-size: 13px; font-weight: 700; }
+.p-inputtext,
+.p-inputnumber-input,
+.p-select { font-size: 13px; }
+.result-control .p-inputnumber,
+.result-control .p-select { width: 100%; min-width: 0; }
+.result-control .p-inputnumber-input { width: 100%; min-width: 0; }
+.result-control .p-inputnumber-input,
+.result-control .p-select { height: var(--control-h); }
+.result-control .p-select-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aircraft-control .aircraft-autocomplete .p-autocomplete-input { width: 100%; min-width: 0; height: var(--control-h); }
+.aircraft-control .aircraft-autocomplete .p-autocomplete-dropdown { height: var(--control-h); flex: 0 0 32px; }
+.option-tree .p-tree-root-children { padding: 0; }
+.option-tree .p-tree-node-children { padding-left: 14px; }
+.option-tree .p-tree-node-content { gap: 7px; padding: 3px 7px; border-radius: 0; }
+.option-tree .p-tree-node-label { flex: 1; min-width: 0; }
+.mount-picker-popover { width: min(540px, calc(100vw - 24px)); }
+.results-datatable .selected-result-row > td { box-shadow: inset 0 1px var(--p-primary-300), inset 0 -1px var(--p-primary-300); }
+.results-datatable .p-datatable-table-container { overflow-x: auto; }
+.results-datatable .p-datatable-thead > tr > th { padding: 11px 10px; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.results-datatable .p-datatable-tbody > tr > td { padding: 12px 10px; font-size: 14px; vertical-align: middle; }
+.results-datatable .numeric-column { text-align: right; }
+.result-composition-column { max-width: 380px; min-width: 110px; }
+.results-datatable th.numeric-column .p-datatable-column-header-content { justify-content: flex-end; }
+.results-datatable .recommended-row > td { background: color-mix(in srgb, var(--primary-soft) 28%, var(--surface)); }
+
+@media (max-width: 600px) {
+  .results-datatable .weight-column { display: none; }
+  .results-datatable .p-datatable-thead > tr > th,
+  .results-datatable .p-datatable-tbody > tr > td { padding: 10px 4px; font-size: 12px; }
+  .result-composition-column { min-width: 66px; }
+  .option-tree .p-tree-node-children { padding-left: 4px; }
+}
