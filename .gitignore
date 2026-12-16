@@ -1,0 +1,13 @@
+.datamine/
+.cache/
+dist/
+frontend/node_modules/
+frontend/public/data/*.json
+frontend/.icon-source/
+frontend/public/icons/*.png
+frontend/public/icons/*.webp
+frontend/src/generated/icon-atlas.ts
+!frontend/public/data/.gitkeep
+__pycache__/
+*.py[cod]
+.DS_Store
