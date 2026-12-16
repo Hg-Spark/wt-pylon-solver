@@ -4,8 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
-from build_static_data import (
+from datamine.aircraft import (
     AIRCRAFT_NAME_MARKERS, aircraft_names, aircraft_nation,
     clean_aircraft_name, write_aircraft_index,
 )
